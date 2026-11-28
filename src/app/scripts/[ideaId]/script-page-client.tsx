@@ -36,6 +36,7 @@ import { fmtRate } from "@/lib/rates";
 import { IDEA_GOALS, type IdeaGoal } from "@/lib/idea-goals";
 import { GoalInfo } from "@/components/goal-info";
 import { friendlyError } from "@/lib/friendly-error";
+import { atName } from "@/lib/platform";
 
 export type ScriptReel = {
   id: string;
@@ -475,7 +476,7 @@ function AttachReelDialog({ onClose, onPick, currentId, types, onTypesChange, id
                         </span>
                         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                           <span className="line-clamp-2 text-[12.5px] leading-[1.3] font-bold">{r.text || "(no caption)"}</span>
-                          <span className="text-[11px] font-bold text-[#6b6b69]">{r.owner ? "@" + r.owner : ""}{r.postType === "reel" ? "" : " · Carousel"}</span>
+                          <span className="text-[11px] font-bold text-[#6b6b69]">{r.owner ? atName(r.owner) : ""}{r.postType === "reel" ? "" : " · Carousel"}</span>
                         </span>
                       </Link>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] font-bold text-[#4a4a48] [font-variant-numeric:tabular-nums]">
@@ -516,7 +517,7 @@ function AttachReelDialog({ onClose, onPick, currentId, types, onTypesChange, id
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="line-clamp-2 text-[13.5px] leading-[1.3] font-bold">{r.text || "(no caption)"}</span>
                     <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11.5px] font-bold text-[#4a4a48] [font-variant-numeric:tabular-nums]">
-                      <span className="text-[#6b6b69]">{r.owner ? "@" + r.owner : ""}</span>
+                      <span className="text-[#6b6b69]">{r.owner ? atName(r.owner) : ""}</span>
                       {r.postedAt && (
                         <span className="flex items-center gap-1" title="Date posted">
                           <MaterialIcon name="event" size={12} /> {shortDate(r.postedAt)}
@@ -820,7 +821,7 @@ export function ScriptPageClient({ idea, reel, vault, types: initialTypes }: { i
     } catch {
       notes = idea.notes ?? "";
     }
-    const meta = [stage, goal && `goal: ${goal}`, format, `created ${day(idea.createdAt)}`, scheduledDate && `scheduled ${day(scheduledDate)}`, reel?.owner && `reference @${reel.owner}`, reel?.url && reel.url]
+    const meta = [stage, goal && `goal: ${goal}`, format, `created ${day(idea.createdAt)}`, scheduledDate && `scheduled ${day(scheduledDate)}`, reel?.owner && `reference ${atName(reel.owner)}`, reel?.url && reel.url]
       .filter(Boolean)
       .join("  ·  ");
     const body = [hook.trim() && `HOOK\n${hook.trim()}`, script.trim() && `SCRIPT\n${script.trim()}`, notes && `NOTES\n${notes}`].filter(Boolean).join("\n\n");
@@ -829,7 +830,7 @@ export function ScriptPageClient({ idea, reel, vault, types: initialTypes }: { i
       filename: title,
       columns: ["Title", "Status", "Goal", "Format", "Created", "Scheduled", "Hook", "Script", "Notes", "Reference reel", "Reference link"],
       widths: [40, 12, 12, 10, 14, 14, 50, 90, 50, 20, 40],
-      rows: [[title, stage, goal, format, day(idea.createdAt), day(scheduledDate), hook.trim(), script.trim(), notes, reel?.owner ? "@" + reel.owner : "", reel?.url ?? ""]],
+      rows: [[title, stage, goal, format, day(idea.createdAt), day(scheduledDate), hook.trim(), script.trim(), notes, reel?.owner ? atName(reel.owner) : "", reel?.url ?? ""]],
       docs: [{ heading: title, meta, body }],
     };
   }
@@ -1013,7 +1014,7 @@ export function ScriptPageClient({ idea, reel, vault, types: initialTypes }: { i
                   </span>
                 </a>
                 <div className="flex min-w-0 flex-1 flex-col gap-2 p-3 max-md:gap-2.5">
-                  <span className="truncate text-[13px] font-extrabold max-md:text-[16px]">{reel.owner ? `@${reel.owner}` : "—"}</span>
+                  <span className="truncate text-[13px] font-extrabold max-md:text-[16px]">{reel.owner ? atName(reel.owner) : "—"}</span>
                   <div className="grid grid-cols-2 gap-1.5 text-[12px] font-bold max-md:text-[14px] [font-variant-numeric:tabular-nums]">
                     {(
                       [
@@ -1191,7 +1192,7 @@ export function ScriptPageClient({ idea, reel, vault, types: initialTypes }: { i
                       {h.pinned && <span className="w-fit rounded-xl bg-[#FFE3F0] px-2 py-0.5 text-[10.5px] font-extrabold tracking-wide text-[#D10A6E] uppercase">From your picked reel</span>}
                       <span className="text-[14.5px] leading-[1.4] font-semibold">{h.hook}</span>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] font-bold text-[#4a4a48] [font-variant-numeric:tabular-nums]">
-                        <span className="text-[#6b6b69]">{h.owner ? `@${h.owner}` : ""}</span>
+                        <span className="text-[#6b6b69]">{h.owner ? atName(h.owner) : ""}</span>
                         {h.postedAt && (
                           <span className="flex items-center gap-1" title="Date posted">
                             <MaterialIcon name="event" size={13} /> {shortDate(h.postedAt)}

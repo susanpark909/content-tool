@@ -4,6 +4,8 @@ import { searchWords } from "@/lib/search-match";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { runPostDetailsScraper, type ScrapedReel } from "@/lib/apify";
+import { isYouTubeLink } from "@/lib/platform";
+import { analyzeYouTubeLinks } from "@/lib/youtube";
 import { saveThumbnailPermanently, saveAvatarPermanently } from "@/lib/reel-thumbnail";
 
 export type ReelGoal = "views" | "shares" | "comments" | "saves";
@@ -114,6 +116,15 @@ export type RepullResult = { updated: number; failed: string[] };
 // happen to find a match this time around.
 export async function repullReels(urls: string[]): Promise<RepullResult> {
   if (urls.length === 0) return { updated: 0, failed: [] };
+  // YouTube posts refresh through YouTube itself (free numbers, never the Instagram scrapers)
+  const yt = urls.filter(isYouTubeLink);
+  if (yt.length > 0) {
+    const results = await analyzeYouTubeLinks(yt);
+    const ig = urls.filter((u) => !isYouTubeLink(u));
+    const rest = ig.length > 0 ? await repullReels(ig) : { updated: 0, failed: [] as string[] };
+    revalidatePath("/reels");
+    return { updated: rest.updated + results.filter((r) => r.status !== "error").length, failed: [...rest.failed, ...results.filter((r) => r.status === "error").map((r) => r.url)] };
+  }
 
   const items = await runPostDetailsScraper({ postUrls: urls });
   const supabase = await createClient();

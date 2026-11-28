@@ -15,6 +15,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { friendlyError } from "@/lib/friendly-error";
+import { youtubeIdOf, youtubeLinksIn } from "@/lib/platform";
 
 const CARD =
   "flex flex-col gap-2.5 rounded-lg border border-[#F0F0F1] bg-white p-3 shadow-[0_4px_16px_rgba(13,13,13,0.09)] md:gap-3.5 md:p-5.5";
@@ -47,10 +48,10 @@ const MAX_LINKS = 10;
 
 // every distinct reel or post link in what was pasted, in order
 function reelLinksIn(raw: string): string[] {
-  const found = raw.match(/https?:\/\/(?:www\.)?instagram\.com\/(?:[A-Za-z0-9._]+\/)?(?:reel|reels|p)\/[A-Za-z0-9_-]+[^\s,]*/gi) ?? [];
+  const found = [...(raw.match(/https?:\/\/(?:www\.)?instagram\.com\/(?:[A-Za-z0-9._]+\/)?(?:reel|reels|p)\/[A-Za-z0-9_-]+[^\s,]*/gi) ?? []), ...youtubeLinksIn(raw).filter((l) => youtubeIdOf(l))];
   const seen = new Set<string>();
   return found.filter((l) => {
-    const code = l.match(/\/(?:reel|reels|p)\/([A-Za-z0-9_-]+)/i)?.[1] ?? l;
+    const code = youtubeIdOf(l) ?? l.match(/\/(?:reel|reels|p)\/([A-Za-z0-9_-]+)/i)?.[1] ?? l;
     if (seen.has(code)) return false;
     seen.add(code);
     return true;
@@ -62,6 +63,7 @@ function detect(raw: string): Detection {
   if (!s) return { type: "empty" };
   const many = reelLinksIn(s);
   if (many.length > 1) return { type: "multi", links: many };
+  if (youtubeIdOf(s)) return { type: "reel", handle: null };
   const reelMatch = s.match(/instagram\.com\/(?:([A-Za-z0-9._]+)\/)?(?:reel|reels|p)\/([A-Za-z0-9_-]+)/i);
   if (reelMatch) return { type: "reel", handle: reelMatch[1] ? `@${reelMatch[1]}` : null };
   const profileMatch = s.match(/instagram\.com\/([A-Za-z0-9._]+)\/?(?:[?#].*)?$/i);
@@ -145,14 +147,15 @@ export function AnalyzeForm({ knownCreators }: { knownCreators?: { username: str
   const rangeText = range === "all" ? "of all time" : range === "custom" ? "from your date range" : `from the last ${range} days`;
 
   const helper = (() => {
-    if (det.type === "invalid") return "That doesn't look like an Instagram profile or reel link.";
+    if (det.type === "invalid") return "That doesn't look like an Instagram profile, reel or YouTube video link.";
+    if (det.type === "reel" && youtubeIdOf(url)) return "A YouTube video or Short: saved with its numbers, transcript and hook.";
     if (det.type === "multi")
       return tooMany ? `That is ${det.links.length} links. Up to ${MAX_LINKS} reels at a time.` : `${det.links.length} reels. Each one is analyzed on its own and lands in your Library as it finishes.`;
     if (det.type === "reel")
       return "A single reel is compared against that creator's recent reels once pulled. Date range and # of posts don't apply.";
     if (det.type === "profile")
       return `Pulls ${wanted ? `up to ${wanted}` : "every"} ${pullKind === "carousels" ? "carousel" : pullKind === "both" ? "reel and carousel" : "reel"}${wanted === 1 ? "" : "s"} ${rangeText}.`;
-    return "Paste a creator profile to pull their recent reels, or a single reel link to analyze just that one.";
+    return "Paste a creator profile to pull their recent reels, or a single reel or YouTube link to analyze just that one.";
   })();
 
   function runProfile() {
@@ -276,7 +279,7 @@ export function AnalyzeForm({ knownCreators }: { knownCreators?: { username: str
       <span className={CARD_TITLE}>Analyze</span>
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex w-full min-w-0 flex-1 flex-col gap-1.5 max-md:basis-full md:min-w-[280px]">
-          <span className={FIELD_LABEL}>Profile or reel link</span>
+          <span className={FIELD_LABEL}>Profile, reel or YouTube link</span>
           <div className="relative">
           <div className="flex min-h-10 items-center gap-2.5 rounded-md border border-[#E4E4E2] bg-white px-3 py-1 focus-within:border-[#0D0D0D] md:min-h-[46px]">
             <MaterialIcon name="link" size={20} className="text-[#4a4a48]" />
@@ -310,7 +313,7 @@ export function AnalyzeForm({ knownCreators }: { knownCreators?: { username: str
                   handleRun();
                 }
               }}
-              placeholder={narrow ? "Paste a reel or creator link" : "Paste an Instagram profile or reel link…"}
+              placeholder={narrow ? "Paste a reel or creator link" : "Paste an Instagram profile, reel or YouTube link…"}
               disabled={busy}
               onPaste={(e) => {
                 // several links pasted at once (one per line) would be squashed together by a one-line box, so keep them apart

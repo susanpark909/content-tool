@@ -40,6 +40,8 @@ import { LibraryTabs, type LibraryMode } from "@/components/library-tabs";
 import { CreatorList, type CreatorCard } from "@/app/creators/creator-list";
 import { buildCreatorCards } from "@/lib/creator-cards";
 import { fmtLen, fmtN, fmtShortDate } from "@/lib/format";
+import { PlatformLogo } from "@/components/platform-logo";
+import { PLATFORMS, atName, creatorProfileUrl, platformLabel, platformOfOwner, platformOfUrl } from "@/lib/platform";
 
 export type AllReelsRow = {
   id: string;
@@ -236,6 +238,7 @@ export function AllReelsClient({
   const [tstat, setTstat] = useRememberedState<TstatKey>("vh-library-tstat", "all");
   const [noteFilter, setNoteFilter] = useRememberedState<NoteFilter>("vh-library-noteFilter", "all");
   const [formatFilter, setFormatFilter] = useRememberedState("vh-library-formatFilter", "all");
+  const [platformFilter, setPlatformFilter] = useRememberedState("vh-library-platformFilter", "all");
   const [favFilter, setFavFilter] = useRememberedState("vh-library-favFilter", "all");
   const [sortKey, setSortKey] = useState<SortKey>("analyzedAt");
   const [direction, setDirection] = useState<1 | -1>(-1);
@@ -550,6 +553,7 @@ export function AllReelsClient({
       // a reel with no spoken words was analyzed too; it just has nothing to transcribe, so it is not "not yet"
       const done = r.transcriptionStatus === "ready" || r.noAudio;
       if (formatFilter !== "all" && (formatFilter === "reel") !== (r.postType === "reel")) return false;
+      if (platformFilter !== "all" && platformOfUrl(r.url) !== platformFilter) return false;
       if (favFilter === "posts" && !favs.has(r.id)) return false;
       if (favFilter === "creators" && !(r.ownerUsername && favoriteCreators.includes(r.ownerUsername))) return false;
       if (tstat === "done" && !done) return false;
@@ -568,7 +572,7 @@ export function AllReelsClient({
       return true;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live, notesTab, newOnly, query, creator, outMetric, excluded, typeFilter, typeMap, formatFilter, favFilter, favs, favoriteCreators, postedRange, postedFrom, postedTo, analyzedRange, analyzedFrom, analyzedTo, tstat, noteFilter, goals, textHits, outOn, outStage, outMin, outMax, viewsOn, viewsStage, viewsMin, viewsMax, rateOn, rateStage, rateMin, rateMax]);
+  }, [live, notesTab, newOnly, query, creator, outMetric, excluded, typeFilter, typeMap, formatFilter, platformFilter, favFilter, favs, favoriteCreators, postedRange, postedFrom, postedTo, analyzedRange, analyzedFrom, analyzedTo, tstat, noteFilter, goals, textHits, outOn, outStage, outMin, outMax, viewsOn, viewsStage, viewsMin, viewsMax, rateOn, rateStage, rateMin, rateMax]);
 
   const sorted = useMemo(() => {
     const val = (r: AllReelsRow): number => {
@@ -608,7 +612,7 @@ export function AllReelsClient({
         t,
         row: [
           hook,
-          r.ownerUsername ? "@" + r.ownerUsername : "",
+          r.ownerUsername ? atName(r.ownerUsername) : "",
           network(r.url),
           r.postType === "carousel" ? "Carousel" : "Reel",
           date(r.postedAt),
@@ -814,7 +818,7 @@ export function AllReelsClient({
   }
 
   const hasFilters =
-    newOnly || !!query || creator.length > 0 || excluded.length > 0 || typeFilter.length > 0 || formatFilter !== "all" || favFilter !== "all" || postedRange !== "all" || analyzedRange !== "all" || tstat !== "all" || noteFilter !== "all" || viewsOn || rateOn || outOn;
+    newOnly || !!query || creator.length > 0 || excluded.length > 0 || typeFilter.length > 0 || formatFilter !== "all" || platformFilter !== "all" || favFilter !== "all" || postedRange !== "all" || analyzedRange !== "all" || tstat !== "all" || noteFilter !== "all" || viewsOn || rateOn || outOn;
   // Creators view: the same filters, one card per creator. With no filter on, creators you've only scanned show too.
   const creatorCards = useMemo(() => {
     const cards = buildCreatorCards(
@@ -832,12 +836,12 @@ export function AllReelsClient({
       title: "Creators",
       filename: "Creators " + new Date().toISOString().slice(0, 10),
       columns: ["Creator", "Network", "Posts", "Avg views", "Avg comments", "Avg shares", "Avg likes", "Avg engagement", "Best reel", "Favorite", "Link"],
-      rows: creatorCards.map((c) => ["@" + c.username, "Instagram", String(c.reels), c.avgViews, c.avgComments, c.avgShares, c.avgLikes, c.avgEngagement, c.bestViews, c.favorite ? "Yes" : "", "https://www.instagram.com/" + c.username + "/"]),
+      rows: creatorCards.map((c) => [atName(c.username), platformLabel(platformOfOwner(c.username)), String(c.reels), c.avgViews, c.avgComments, c.avgShares, c.avgLikes, c.avgEngagement, c.bestViews, c.favorite ? "Yes" : "", creatorProfileUrl(c.username)]),
       widths: [24, 12, 8, 12, 14, 12, 12, 16, 12, 9, 44],
     };
   }
   const activeFilterCount =
-    (creator.length > 0 ? 1 : 0) + (excluded.length > 0 ? 1 : 0) + (tstat !== "all" ? 1 : 0) + (noteFilter !== "all" ? 1 : 0) + (formatFilter !== "all" ? 1 : 0) + (favFilter !== "all" ? 1 : 0) + (typeFilter.length > 0 ? 1 : 0) + (postedRange !== "all" ? 1 : 0) + (analyzedRange !== "all" ? 1 : 0) + (viewsOn ? 1 : 0) + (rateOn ? 1 : 0) + (outOn ? 1 : 0);
+    (creator.length > 0 ? 1 : 0) + (excluded.length > 0 ? 1 : 0) + (tstat !== "all" ? 1 : 0) + (noteFilter !== "all" ? 1 : 0) + (formatFilter !== "all" ? 1 : 0) + (platformFilter !== "all" ? 1 : 0) + (favFilter !== "all" ? 1 : 0) + (typeFilter.length > 0 ? 1 : 0) + (postedRange !== "all" ? 1 : 0) + (analyzedRange !== "all" ? 1 : 0) + (viewsOn ? 1 : 0) + (rateOn ? 1 : 0) + (outOn ? 1 : 0);
 
   function clearFilters() {
     setNewOnly(false);
@@ -846,6 +850,7 @@ export function AllReelsClient({
     setExcluded([]);
     setTypeFilter([]);
     setFormatFilter("all");
+    setPlatformFilter("all");
     setFavFilter("all");
     setPostedRange("all");
     setAnalyzedRange("all");
@@ -999,6 +1004,17 @@ export function AllReelsClient({
                   { value: "reel", label: "Reels" },
                   { value: "carousel", label: "Carousels" },
                 ]}
+                className="w-full"
+              />
+              <Dropdown
+                prefix="Platform"
+                value={platformFilter}
+                onChange={(v) => {
+                  setPlatformFilter(v);
+                  setPage(1);
+                  setSelected(new Set());
+                }}
+                options={[{ value: "all", label: "All" }, ...PLATFORMS.map((p) => ({ value: p.key, label: p.label }))]}
                 className="w-full"
               />
               <Dropdown
@@ -1378,9 +1394,10 @@ export function AllReelsClient({
                 </div>
                 {hooksTab && r.hook && openIds.has(r.id) && <TranscriptPanel text={transcripts[r.id]} />}
                 <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11.5px] font-semibold text-[#4a4a48]">
+                  <PlatformLogo platform={platformOfUrl(r.url)} size={14} />
                   {r.ownerUsername ? (
-                    <a href={`https://www.instagram.com/${r.ownerUsername}/`} target="_blank" rel="noopener noreferrer" className="truncate">
-                      @{r.ownerUsername}
+                    <a href={creatorProfileUrl(r.ownerUsername)} target="_blank" rel="noopener noreferrer" className="truncate">
+                      {atName(r.ownerUsername)}
                     </a>
                   ) : (
                     <span>—</span>
@@ -1454,6 +1471,7 @@ export function AllReelsClient({
               shares={r.sharesCount}
               durationSeconds={r.durationSeconds}
               creator={r.ownerUsername}
+              platform={platformOfUrl(r.url)}
               selected={selected.has(r.id)}
               onToggle={() => toggleRow(r.id)}
             />
@@ -1597,14 +1615,15 @@ export function AllReelsClient({
                     {hooksTab && r.hook && <ExpandButton open={openIds.has(r.id)} onClick={() => toggleTranscript(r.id)} />}
                   </div>
                   <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+                    <PlatformLogo platform={platformOfUrl(r.url)} size={14} />
                     {r.ownerUsername ? (
                       <a
-                        href={`https://www.instagram.com/${r.ownerUsername}/`}
+                        href={creatorProfileUrl(r.ownerUsername)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="truncate text-xs font-semibold text-[#4a4a48] hover:text-[#FF1F8F] hover:underline"
                       >
-                        @{r.ownerUsername}
+                        {atName(r.ownerUsername)}
                       </a>
                     ) : (
                       <span className="truncate text-xs font-semibold text-[#4a4a48]">—</span>

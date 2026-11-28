@@ -17,6 +17,13 @@ const ExtractionSchema = z.object({
     ),
 });
 
+// A long YouTube video's transcript can be an hour of talking: the hook is at the start and the call to action
+// near the end, so only those parts are sent (keeps the AI cost tiny). Reels are far shorter and go in whole.
+function shortened(t: string): string {
+  if (t.length <= 8000) return t;
+  return `${t.slice(0, 5000)}\n[... middle of the video left out ...]\n${t.slice(-2500)}`;
+}
+
 // Plain hook/CTA extraction — no pattern or framework matching, no
 // "why it worked" reasoning. Runs automatically the moment a reel's
 // transcript is ready.
@@ -51,7 +58,7 @@ ${reel.caption ?? "(none)"}
 
 Transcript:
 """
-${reel.transcript}
+${shortened(reel.transcript as string)}
 """
 
 Extract two parts as plain text. Do not classify, categorize, or explain anything. Follow these rules exactly:

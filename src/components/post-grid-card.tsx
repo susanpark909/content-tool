@@ -3,6 +3,8 @@ import { MaterialIcon } from "@/components/ui/material-icon";
 import { ReelCover } from "@/components/reel-thumb";
 import { EqualizerIcon } from "@/components/equalizer-icon";
 import { fmtLen, fmtN } from "@/lib/format";
+import { PlatformLogo } from "@/components/platform-logo";
+import { atName, type Platform } from "@/lib/platform";
 
 // The one grid card for a post, used by the Library and by every creator's page, so both look exactly the same:
 // cover, views and comments on the picture, length in the corner (or the carousel icon), a checkbox, and the creator below.
@@ -18,6 +20,7 @@ export function PostGridCard({
   selected,
   onToggle,
   analyzing = false,
+  platform = "instagram",
 }: {
   href: string;
   thumbnailUrl: string | null;
@@ -30,6 +33,7 @@ export function PostGridCard({
   selected: boolean;
   onToggle: () => void;
   analyzing?: boolean;
+  platform?: Platform;
 }) {
   const carousel = postType === "carousel";
   return (
@@ -73,7 +77,10 @@ export function PostGridCard({
         </span>
       </button>
       <div className="flex flex-col gap-0.5 text-[14px] leading-snug">
-        <span className="font-extrabold break-words">{creator ? "@" + creator : "Unknown"}</span>
+        <span className="flex items-start gap-1.5 font-extrabold break-words">
+          <PlatformLogo platform={platform} size={16} className="mt-[3px]" />
+          <span className="min-w-0 break-words">{creator ? atName(creator) : "Unknown"}</span>
+        </span>
       </div>
     </div>
   );

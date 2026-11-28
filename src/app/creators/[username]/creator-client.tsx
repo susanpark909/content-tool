@@ -24,6 +24,8 @@ import { useRememberedState } from "@/lib/use-remembered-state";
 import { AddToBoardIcon, GoalIcon } from "@/components/bar-icons";
 import { NoteMark } from "@/components/note-mark";
 import { PostGridCard } from "@/components/post-grid-card";
+import { PlatformLogo } from "@/components/platform-logo";
+import { atName, handleOf, creatorProfileUrl, isYouTubeOwner, platformLabel, platformOfOwner, platformOfUrl } from "@/lib/platform";
 import { OUTLIER_STAGES, OUTLIER_STAGE_OPTIONS, RATE_STAGES, RATE_STAGE_OPTIONS, VIEW_STAGES, VIEW_STAGE_OPTIONS, parseCount, parsePercent, parseTimes, stageBounds, type StageKey } from "@/lib/filter-stages";
 import { TS_META, tsMetaFor } from "@/lib/transcript-status";
 import { startAnalysis } from "@/app/analyze-reel/actions";
@@ -406,8 +408,8 @@ export function CreatorClient({ username, avatar, reels: allReels, types: initia
         t,
         row: [
           hook,
-          "@" + username,
-          "Instagram",
+          atName(username),
+          platformLabel(platformOfUrl(r.url)),
           r.postType === "carousel" ? "Carousel" : "Reel",
           date(r.postedAt),
           String(r.views),
@@ -431,8 +433,8 @@ export function CreatorClient({ username, avatar, reels: allReels, types: initia
       };
     });
     return {
-      title: "@" + username,
-      filename: username + " " + new Date().toISOString().slice(0, 10),
+      title: atName(username),
+      filename: handleOf(username) + " " + new Date().toISOString().slice(0, 10),
       columns,
       rows: items.map((i) => i.row),
       widths: [44, 18, 12, 10, 14, 12, 12, 14, 10, 12, 9, 40, 14, 20, 20, 9, 14, 50, 30, 50, 80, 9],
@@ -506,7 +508,8 @@ export function CreatorClient({ username, avatar, reels: allReels, types: initia
           <div className="min-w-0 flex-1 md:flex-none">
             <div className="flex items-center gap-1">
               <h1 className="flex min-w-0 items-center gap-1.5 text-[22px] leading-[1.05] font-black tracking-[-0.03em] md:truncate md:text-[44px] md:leading-[1]">
-                @{username}
+                <PlatformLogo platform={platformOfOwner(username)} size={28} />
+                {atName(username)}
                 <span className="inline-block size-2 flex-none rounded-full bg-[#C6FF3D] md:ml-1 md:size-2.5" />
               </h1>
               <span className="flex items-center gap-1 max-md:hidden">
@@ -515,8 +518,8 @@ export function CreatorClient({ username, avatar, reels: allReels, types: initia
               </span>
             </div>
             <div className="mt-0.5 flex items-center justify-between md:mt-1 md:block">
-              <a href={`https://www.instagram.com/${username}/`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[12.5px] font-bold text-[#4a4a48] hover:text-[#FF1F8F] md:text-[13px]">
-                Open on Instagram <MaterialIcon name="open_in_new" size={14} />
+              <a href={creatorProfileUrl(username)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[12.5px] font-bold text-[#4a4a48] hover:text-[#FF1F8F] md:text-[13px]">
+                Open on {isYouTubeOwner(username) ? "YouTube" : "Instagram"} <MaterialIcon name="open_in_new" size={14} />
               </a>
               <span className="flex items-center gap-1 md:hidden">
                 <FavoriteCreator username={username} initial={favorite} size={24} className="inline-flex size-9" />
@@ -906,6 +909,7 @@ export function CreatorClient({ username, avatar, reels: allReels, types: initia
               shares={r.shares}
               durationSeconds={r.durationSeconds}
               creator={username}
+              platform={platformOfUrl(r.url)}
               selected={picked.has(r.id)}
               onToggle={() => togglePick(r.id)}
               analyzing={analyzingIds.has(r.id) || r.analyzing}

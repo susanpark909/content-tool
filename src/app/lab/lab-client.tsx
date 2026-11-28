@@ -8,6 +8,7 @@ import { DEFAULT_RULES, LAB_MODELS, type LabGoal, type LabModel } from "./models
 import { saveLabSetting } from "./settings-actions";
 import { fmtN } from "@/lib/format";
 import { friendlyError } from "@/lib/friendly-error";
+import { atName } from "@/lib/platform";
 
 export type LabReel = { id: string; owner: string | null; views: number; comments: number; shares: number | null; hook: string };
 
@@ -156,7 +157,7 @@ export function LabClient({ reels, initialRules, initialVoice }: { reels: LabRee
           <MaterialIcon name="arrow_back" size={20} />
         </Link>
         <button type="button" onClick={() => setShowSettings((v) => !v)} className="min-w-0 flex-1 truncate text-left text-[12px] font-semibold text-[#8a8a88] max-md:text-[12px]">
-          @{reel?.owner ?? "?"} · {goal} · {LAB_MODELS.find((m) => m.id === model)?.label.split(" (")[0]}
+          {atName(reel?.owner) || "@?"} · {goal} · {LAB_MODELS.find((m) => m.id === model)?.label.split(" (")[0]}
         </button>
         <button type="button" onClick={() => setShowSettings((v) => !v)} aria-label="Settings" className="flex size-9 flex-none items-center justify-center rounded-full text-[#6b6b69]">
           <MaterialIcon name="tune" size={19} />
@@ -188,7 +189,7 @@ export function LabClient({ reels, initialRules, initialVoice }: { reels: LabRee
               <select value={reelId} onChange={(e) => setReelId(e.target.value)} disabled={started} className={`${pill} min-w-0 max-w-full flex-1 basis-full`} aria-label="Reference reel">
                 {reels.map((r) => (
                   <option key={r.id} value={r.id}>
-                    @{r.owner ?? "?"} · {fmtN(r.views)} views{r.shares != null ? ` · ${fmtN(r.shares)} shares` : ""} · {r.hook}
+                    {atName(r.owner) || "@?"} · {fmtN(r.views)} views{r.shares != null ? ` · ${fmtN(r.shares)} shares` : ""} · {r.hook}
                   </option>
                 ))}
               </select>

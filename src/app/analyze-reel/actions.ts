@@ -22,6 +22,8 @@ import { extractHookBodyCta } from "@/lib/reel-hook-extraction";
 import { saveThumbnailPermanently, saveAvatarPermanently } from "@/lib/reel-thumbnail";
 import { mapItem } from "@/lib/scan-providers";
 import { fetchAll } from "@/lib/fetch-all";
+import { isYouTubeLink, youtubeIdOf } from "@/lib/platform";
+import { analyzeYouTubeLinks } from "@/lib/youtube";
 
 function captionText(caption: ScrapedReel["caption"]): string | null {
   if (!caption) return null;
@@ -356,6 +358,13 @@ function isAnalyzed(r: { shares_count: number | null; reposts_count: number | nu
 export async function checkExistingReelUrls(
   rawUrls: string[],
 ): Promise<{ url: string; shortCode: string }[]> {
+  // YouTube: already saved with its transcript means already analyzed
+  const ytIds = rawUrls.map((u) => youtubeIdOf(u)).filter((c): c is string => !!c);
+  if (ytIds.length > 0) {
+    const supabase = await createClient();
+    const { data } = await supabase.from("ct_reels").select("url, short_code").in("short_code", ytIds).in("platform", ["youtube", "shorts"]).eq("transcription_status", "ready");
+    return (data ?? []).map((r) => ({ url: r.url as string, shortCode: r.short_code as string }));
+  }
   const canonicalByRaw = rawUrls
     .map((raw) => {
       const code = extractShortCode(raw);
@@ -389,8 +398,12 @@ export async function readCarousel(reelId: string): Promise<void> {
 // Analyze in the background: marks the posts as "being analyzed" and returns straight away. The work runs on the
 // server, so it carries on even if you leave the page, and every page shows it as analyzing until it's done.
 export async function startAnalysis(urls: string[]): Promise<{ started: number }> {
-  const clean = urls.map((u) => u.trim()).filter(Boolean);
-  if (clean.length === 0) return { started: 0 };
+  const all = urls.map((u) => u.trim()).filter(Boolean);
+  // YouTube links take their own path (never the Instagram scrapers); everything else carries on exactly as before
+  const yt = all.filter(isYouTubeLink);
+  const clean = all.filter((u) => !isYouTubeLink(u));
+  if (yt.length > 0) await startYouTubeAnalysis(yt);
+  if (clean.length === 0) return { started: yt.length };
   const canonical = clean
     .map((u) => extractShortCode(u))
     .filter((c): c is string => Boolean(c))
@@ -439,7 +452,27 @@ export async function startAnalysis(urls: string[]): Promise<{ started: number }
     }
     revalidatePath("/analyze-reel");
   });
-  return { started: clean.length };
+  return { started: clean.length + yt.length };
+}
+
+// YouTube links in the background, each with its own line in the Analyze page's status list.
+async function startYouTubeAnalysis(links: string[]) {
+  const supabase = await createClient();
+  const { data: tracked } = await supabase.from("ct_analysis_links").insert(links.map((u) => ({ url: u, short_code: youtubeIdOf(u) }))).select("id, url");
+  after(async () => {
+    const results = await analyzeYouTubeLinks(links);
+    for (const t of tracked ?? []) {
+      const id = youtubeIdOf(t.url as string);
+      const r = results.find((x) => youtubeIdOf(x.url) === id) ?? results.find((x) => x.url === t.url);
+      const failed = !r || r.status === "error";
+      await supabase
+        .from("ct_analysis_links")
+        .update({ status: failed ? "error" : "done", note: failed ? (r?.message ?? "Couldn't save this video.") : null, finished_at: new Date().toISOString() })
+        .eq("id", t.id);
+    }
+    revalidatePath("/analyze-reel");
+    revalidatePath("/reels");
+  });
 }
 
 // Marks the posts as "being analyzed" in the database first, so every page (Library, creator, reel page)
@@ -447,11 +480,24 @@ export async function startAnalysis(urls: string[]): Promise<{ started: number }
 export async function analyzeSingleReel(
   formData: FormData,
 ): Promise<{ batchId: string | null; skipped?: number }> {
-  const requested = String(formData.get("reelUrl") ?? "")
+  const pasted = String(formData.get("reelUrl") ?? "")
     .split(String.fromCharCode(10))
     .map((u) => u.trim())
     .filter(Boolean);
-  if (requested.length === 0) throw new Error("At least one reel URL is required");
+  if (pasted.length === 0) throw new Error("At least one reel URL is required");
+  // YouTube links take their own path (never the Instagram scrapers); Instagram links carry on exactly as before
+  const yt = pasted.filter(isYouTubeLink);
+  const requested = pasted.filter((u) => !isYouTubeLink(u));
+  if (yt.length > 0) {
+    const results = await analyzeYouTubeLinks(yt);
+    revalidatePath("/creators", "layout");
+    revalidatePath("/reels");
+    if (requested.length === 0) {
+      const failed = results.filter((r) => r.status === "error");
+      if (failed.length === results.length && failed.length > 0) throw new Error(failed[0].message ?? "Couldn't save this video.");
+      return { batchId: null, skipped: results.filter((r) => r.status === "already").length || undefined };
+    }
+  }
   const urls = requested
     .map((u) => extractShortCode(u))
     .filter((c): c is string => Boolean(c))
@@ -640,7 +686,7 @@ async function runAnalysis(requested: string[]): Promise<{ batchId: string | nul
 // Every creator already saved in the Library (most posts first), for the name suggestions under the Analyze box. Costs nothing: it never calls Instagram.
 export async function listSavedCreators(): Promise<{ username: string; avatar: string | null; posts: number }[]> {
   const supabase = await createClient();
-  const { data } = await fetchAll((from, to) => supabase.from("ct_reels").select("owner_username, owner_avatar_url").not("owner_username", "is", null).order("id").range(from, to));
+  const { data } = await fetchAll((from, to) => supabase.from("ct_reels").select("owner_username, owner_avatar_url").not("owner_username", "is", null).not("owner_username", "like", "yt:%").order("id").range(from, to));
   const by = new Map<string, { avatar: string | null; posts: number }>();
   for (const r of data) {
     const u = r.owner_username as string;

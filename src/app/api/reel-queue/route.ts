@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { queueReelLink } from "@/lib/reel-queue";
 import { startQueueAnalysis } from "@/app/analyze-reel/queue-actions";
 import { createClient } from "@/lib/supabase/server";
+import { after } from "next/server";
+import { isYouTubeLink } from "@/lib/platform";
+import { analyzeYouTubeLinks } from "@/lib/youtube";
 
 // POST /api/reel-queue
 // Header:  Authorization: Bearer <QUEUE_API_SECRET>
@@ -74,6 +77,15 @@ export async function POST(req: NextRequest) {
   if (!rawUrl) {
     await finish("no url in the body");
     return NextResponse.json({ error: 'Missing "url" in request body' }, { status: 400 });
+  }
+
+  // A YouTube video or Short shared from the phone: saved straight into the Library (its own path, never the Instagram scrapers)
+  if (isYouTubeLink(rawUrl)) {
+    after(async () => {
+      const [r] = await analyzeYouTubeLinks([rawUrl], { saveNote });
+      await finish(r?.status === "error" ? "error: " + (r.message ?? "") : saveNote ? "saved with note" : "saved, no note sent");
+    });
+    return NextResponse.json({ ok: true, status: "ready" });
   }
 
   // The reel goes straight into analyzing (and transcribing). The separate cheap look is skipped:

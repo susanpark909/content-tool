@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MaterialIcon } from "@/components/ui/material-icon";
+import { atName } from "@/lib/platform";
 
 // "Exclude creators": pick creators to leave out of whatever list the filter bar sits above.
 export function ExcludeCreators({
@@ -74,7 +75,7 @@ export function ExcludeCreators({
             ? value.length === 0
               ? "All creators"
               : value.length === 1
-                ? "@" + value[0]
+                ? atName(value[0])
                 : `${value.length} creators`
             : compact
               ? value.length === 0
@@ -85,7 +86,7 @@ export function ExcludeCreators({
               : value.length === 0
                 ? "No one"
                 : value.length === 1
-                  ? "@" + value[0]
+                  ? atName(value[0])
                   : `${value.length} creators`}</span>
         <MaterialIcon name="expand_more" size={18} className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-[#4a4a48]" />
       </button>
@@ -118,7 +119,7 @@ export function ExcludeCreators({
                       <span className="flex size-4 flex-none items-center justify-center rounded-[3px] border-[1.5px]" style={{ background: on ? "#0D0D0D" : "#FFFFFF", borderColor: on ? "#0D0D0D" : "#BDBDBB" }}>
                         {on && <MaterialIcon name="check" size={12} className="text-white" />}
                       </span>
-                      <span className="truncate">@{c}</span>
+                      <span className="truncate">{atName(c)}</span>
                     </button>
                   );
                 })}

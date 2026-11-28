@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { MaterialIcon } from "@/components/ui/material-icon";
 import { EqualizerIcon } from "@/components/equalizer-icon";
 import { deleteCreator } from "./creator-actions";
+import { atName } from "@/lib/platform";
 
 // Delete a creator and all their saved posts, after a clear confirmation.
 export function DeleteCreator({ username, posts }: { username: string; posts: number }) {
@@ -65,7 +66,7 @@ export function DeleteCreator({ username, posts }: { username: string; posts: nu
       {open && (
         <div onClick={() => !busy && setOpen(false)} className="fixed inset-0 z-[110] flex items-center justify-center bg-[rgba(13,13,13,0.35)] p-4 backdrop-blur-[6px]">
           <div onClick={(e) => e.stopPropagation()} className="flex w-full max-w-[440px] flex-col gap-4 rounded-2xl border border-[#F0F0F1] bg-white p-5 shadow-[0_24px_72px_rgba(13,13,13,0.28)]">
-            <span className="text-[22px] font-extrabold tracking-[-0.01em]">Delete @{username}?</span>
+            <span className="text-[22px] font-extrabold tracking-[-0.01em]">Delete {atName(username)}?</span>
             <span className="text-[14px] leading-snug font-medium text-[#4a4a48]">
               This removes the creator and all {posts} {posts === 1 ? "post" : "posts"} saved for them, including analyses, types and board spots. It can&apos;t be undone.
             </span>

@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { startTranscription, getTranscriptionStatus } from "@/lib/transcription";
 import { extractHookBodyCta } from "@/lib/reel-hook-extraction";
 import { pollTranscriptionsForUrls } from "@/lib/transcription-poll";
+import { analyzeYouTubeLinks } from "@/lib/youtube";
 
 export async function transcribeSelectedReels(reelIds: string[]) {
   if (reelIds.length === 0) return;
@@ -13,10 +14,20 @@ export async function transcribeSelectedReels(reelIds: string[]) {
   const supabase = await createClient();
   const { data: reels, error } = await supabase
     .from("ct_reels")
-    .select("id, url, batch_id, transcript, transcription_status, post_type, hook_text, owner_username")
+    .select("id, url, batch_id, transcript, transcription_status, post_type, hook_text, owner_username, platform")
     .in("id", reelIds);
 
   if (error) throw new Error(error.message);
+  // YouTube posts get their transcript from YouTube's captions (never the Instagram transcription path)
+  const yt = (reels ?? []).filter((r) => r.platform === "youtube" || r.platform === "shorts");
+  if (yt.length > 0) {
+    await analyzeYouTubeLinks(yt.map((r) => r.url as string));
+    const ytIds = new Set(yt.map((r) => r.id));
+    const rest = (reels ?? []).filter((r) => !ytIds.has(r.id));
+    reels!.length = 0;
+    reels!.push(...rest);
+    revalidatePath("/reels");
+  }
   // A reel that already has its transcript but no hook yet (for example when the AI account ran out of credits)
   // just gets its hook and call to action picked now; it is not transcribed again.
   const needHook = (reels ?? []).filter((r) => r.post_type === "reel" && r.transcription_status === "ready" && r.transcript && !r.hook_text);

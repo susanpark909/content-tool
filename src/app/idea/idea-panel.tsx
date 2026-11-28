@@ -28,6 +28,7 @@ import type { Idea } from "./idea-table";
 import { fmtN } from "@/lib/format";
 import { IDEA_GOALS, type IdeaGoal } from "@/lib/idea-goals";
 import { GoalInfo } from "@/components/goal-info";
+import { atName } from "@/lib/platform";
 
 const TEXT_FIELD_CLASS = "w-full resize-none border-0 bg-transparent text-[15px] leading-[1.6] text-[#0D0D0D] outline-none";
 
@@ -828,7 +829,7 @@ function SavedPostsCard({
           <span className="text-[13px] font-bold">Saved Posts</span>
           {pick && !picking && (
             <span className="truncate text-[11.5px] font-medium text-[#4a4a48]">
-              {pick.ownerUsername ? `@${pick.ownerUsername}` : "—"} · {fmtN(pick.views ?? 0)} views
+              {pick.ownerUsername ? atName(pick.ownerUsername) : "—"} · {fmtN(pick.views ?? 0)} views
             </span>
           )}
         </div>
@@ -879,7 +880,7 @@ function SavedPostsCard({
                       <div className="flex min-w-0 flex-col gap-0.5">
                         <span className="truncate text-[13px] font-semibold">{o.hookText}</span>
                         <span className="text-xs font-medium text-[#6b6b69]">
-                          {o.ownerUsername ? `@${o.ownerUsername}` : "—"}
+                          {o.ownerUsername ? atName(o.ownerUsername) : "—"}
                         </span>
                       </div>
                       <span className="text-[12.5px] font-bold whitespace-nowrap">{fmtN(o.views ?? 0)} views</span>

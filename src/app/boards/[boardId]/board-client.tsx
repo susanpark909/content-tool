@@ -10,6 +10,7 @@ import { BackLink } from "@/components/back-link";
 import { ActionDialog, NameDialog } from "@/components/action-dialog";
 import { addReelsToBoard, deleteBoard, listAddableReels, removeFromBoard, renameBoard, reorderBoard } from "@/app/reels/boards-actions";
 import { fmtLen, fmtN, fmtShortDate } from "@/lib/format";
+import { atName } from "@/lib/platform";
 
 export type BoardReel = {
   id: string;
@@ -248,7 +249,7 @@ export function BoardClient({
                     {r.hook || "(no caption)"}
                   </span>
                   <span className="truncate text-xs font-semibold text-[#4a4a48]">
-                    {r.owner ? `@${r.owner}` : "—"} · {fmtShortDate(r.postedAt)}
+                    {r.owner ? atName(r.owner) : "—"} · {fmtShortDate(r.postedAt)}
                   </span>
                 </div>
                 <div className="grid grid-cols-4 gap-x-1 gap-y-2 border-t border-[#F0F0F1] pt-2 md:gap-x-1.5 md:pt-2.5">
@@ -285,7 +286,7 @@ export function BoardClient({
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="text-sm font-bold group-hover:text-[#FF1F8F] max-md:line-clamp-2 max-md:text-[13px] max-md:leading-[1.3] md:truncate">{r.hook || "(no caption)"}</span>
                 <span className="truncate text-xs font-semibold text-[#4a4a48]">
-                  {r.owner ? `@${r.owner}` : "—"} · {fmtShortDate(r.postedAt)}
+                  {r.owner ? atName(r.owner) : "—"} · {fmtShortDate(r.postedAt)}
                 </span>
                 <span className="mt-0.5 flex items-center gap-3 text-[11px] md:hidden">
                   {(
@@ -376,7 +377,7 @@ export function BoardClient({
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="line-clamp-2 text-[13px] leading-[1.3] font-bold">{c.text || "(no caption)"}</span>
-                      <span className="truncate text-xs font-semibold text-[#4a4a48]">{c.owner ? `@${c.owner}` : "—"}</span>
+                      <span className="truncate text-xs font-semibold text-[#4a4a48]">{c.owner ? atName(c.owner) : "—"}</span>
                     </span>
                   </button>
                 );

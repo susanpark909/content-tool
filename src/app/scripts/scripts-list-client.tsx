@@ -19,6 +19,7 @@ import type { ExportData } from "@/lib/export-files";
 import { createBoardColumn, deleteBoardColumn, renameBoardColumn, reorderBoardColumns, setColumnOrder, setIdeaBoardColumn, type BoardColumn } from "./actions";
 
 import { GOAL_META } from "@/lib/idea-goals";
+import { atName } from "@/lib/platform";
 
 type Stage = "raw" | "scripted" | "sched" | "posted";
 const STAGES: { key: Stage; label: string; icon: string; dot: string; bg: string; fg: string; tint: string }[] = [
@@ -263,7 +264,7 @@ export function ScriptsListClient({ initial, initialColumns }: { initial: Idea[]
       body: i.body,
       cta: i.cta,
       notes: noteText(i.notes),
-      reel: i.inspiration ? `@${i.inspiration.ownerUsername ?? "?"}` : "",
+      reel: i.inspiration ? (atName(i.inspiration.ownerUsername) || "@?") : "",
     }));
     return {
       title: "Ideas Library",

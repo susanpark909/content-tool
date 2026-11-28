@@ -9,6 +9,8 @@ import { deleteCreators } from "./creator-actions";
 import { MaterialIcon } from "@/components/ui/material-icon";
 import { ReelCover } from "@/components/reel-thumb";
 import { FavoriteCreator } from "./favorite-creator";
+import { PlatformLogo } from "@/components/platform-logo";
+import { atName, platformOfOwner } from "@/lib/platform";
 import { Dropdown } from "@/components/dropdown";
 import { SortControl } from "@/components/sort-control";
 
@@ -188,9 +190,9 @@ export function CreatorList({ creators, view, viewToggle }: { creators: CreatorC
         <div className="overflow-hidden md:hidden rounded-xl border border-[#F0F0F1] bg-white shadow-[0_4px_16px_rgba(13,13,13,0.09)]">
           {shown.map((c) => (
             <div key={c.username} className="relative flex flex-col gap-2.5 border-b border-[#F0F0F1] px-3.5 py-3 last:border-b-0" style={{ background: selected.has(c.username) ? "#F0F0F1" : "#FFFFFF" }}>
-              <Link href={`/creators/${encodeURIComponent(c.username)}`} aria-label={`@${c.username}`} className="absolute inset-0 z-0" />
+              <Link href={`/creators/${encodeURIComponent(c.username)}`} aria-label={atName(c.username)} className="absolute inset-0 z-0" />
               <div className="pointer-events-none relative flex items-center gap-3">
-                <button type="button" onClick={() => toggle(c.username)} aria-label={`Select @${c.username}`} className="pointer-events-auto relative z-10 flex size-9 flex-none items-center justify-center">
+                <button type="button" onClick={() => toggle(c.username)} aria-label={`Select ${atName(c.username)}`} className="pointer-events-auto relative z-10 flex size-9 flex-none items-center justify-center">
                   <Box on={selected.has(c.username)} />
                 </button>
                 <span className="relative size-11 flex-none overflow-hidden rounded-full bg-[#2b2b29]">
@@ -199,7 +201,7 @@ export function CreatorList({ creators, view, viewToggle }: { creators: CreatorC
                     <img src={c.avatar} alt="" className="absolute inset-0 size-full object-cover" />
                   )}
                 </span>
-                <span className="min-w-0 flex-1 text-[16px] font-extrabold break-words">@{c.username}</span>
+                <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[16px] font-extrabold break-words"><PlatformLogo platform={platformOfOwner(c.username)} size={16} /><span className="min-w-0 break-words">{atName(c.username)}</span></span>
                 <FavoriteCreator username={c.username} initial={c.favorite} size={22} className="pointer-events-auto relative z-10 size-9 flex-none" />
               </div>
               <div className="pointer-events-none relative grid grid-cols-4 gap-1.5 [font-variant-numeric:tabular-nums]">
@@ -261,7 +263,7 @@ export function CreatorList({ creators, view, viewToggle }: { creators: CreatorC
               );
               return (
                 <div key={c.username} className="grid items-center gap-2 border-b border-[#F0F0F1] px-6 py-2 text-[13px] font-normal text-[#0D0D0D] [font-variant-numeric:tabular-nums] last:border-b-0" style={{ gridTemplateColumns: LIST_COLS, background: selected.has(c.username) ? "#F0F0F1" : "#FFFFFF" }}>
-                  <button type="button" onClick={() => toggle(c.username)} aria-label={`Select @${c.username}`}><Box on={selected.has(c.username)} /></button>
+                  <button type="button" onClick={() => toggle(c.username)} aria-label={`Select ${atName(c.username)}`}><Box on={selected.has(c.username)} /></button>
                   <Link href={`/creators/${encodeURIComponent(c.username)}`} className="flex min-w-0 items-center gap-3 hover:text-[#FF1F8F]">
                     <span className="relative size-10 flex-none overflow-hidden rounded-full bg-[#2b2b29]">
                       {c.avatar && (
@@ -269,7 +271,7 @@ export function CreatorList({ creators, view, viewToggle }: { creators: CreatorC
                         <img src={c.avatar} alt="" className="absolute inset-0 size-full object-cover" />
                       )}
                     </span>
-                    <span className="min-w-0 text-sm font-medium break-words">@{c.username}</span>
+                    <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium break-words"><PlatformLogo platform={platformOfOwner(c.username)} size={15} /><span className="min-w-0 break-words">{atName(c.username)}</span></span>
                   </Link>
                   <span className="justify-self-center text-center">{c.total && c.total > c.reels ? `${c.reels} of ${c.total}` : c.reels}</span>
                   <span className="justify-self-center text-center">{c.avgViews}</span>
@@ -302,7 +304,7 @@ export function CreatorList({ creators, view, viewToggle }: { creators: CreatorC
                   e.stopPropagation();
                   toggle(c.username);
                 }}
-                aria-label={`Select @${c.username}`}
+                aria-label={`Select ${atName(c.username)}`}
                 className="flex size-9 flex-none items-center justify-center"
               >
                 <Box on={selected.has(c.username)} />
@@ -314,7 +316,7 @@ export function CreatorList({ creators, view, viewToggle }: { creators: CreatorC
                 )}
               </span>
               <div className="flex min-w-0 flex-col">
-                <span className="truncate text-[16px] font-extrabold">@{c.username}</span>
+                <span className="flex min-w-0 items-center gap-1.5 text-[16px] font-extrabold"><PlatformLogo platform={platformOfOwner(c.username)} size={16} /><span className="truncate">{atName(c.username)}</span></span>
                 <span className="text-[12.5px] font-semibold text-[#4a4a48]">{c.total && c.total > c.reels ? `${c.reels} of ${c.total}` : c.reels} {(c.total ?? c.reels) === 1 ? "post" : "posts"}{c.total && c.total > c.reels ? " (filtered)" : ""}</span>
               </div>
               <span className="ml-auto flex items-center gap-1">

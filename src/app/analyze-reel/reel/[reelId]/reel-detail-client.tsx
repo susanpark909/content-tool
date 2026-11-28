@@ -21,6 +21,8 @@ import type { ContentType } from "@/lib/content-types";
 import { addReelsToBoard, createBoard, removeFromBoard, setFavorite } from "@/app/reels/boards-actions";
 import { fmtLen, fmtLongDate as fmtDate, fmtN } from "@/lib/format";
 import { fmtRate } from "@/lib/rates";
+import { PlatformLogo } from "@/components/platform-logo";
+import { atName, creatorProfileUrl, platformLabel, platformOfUrl } from "@/lib/platform";
 
 export type ReelDetail = {
   id: string;
@@ -335,7 +337,7 @@ export function ReelDetailClient({ reel: initial, avg, boards: initialBoards, ty
             href={reel.url}
             target="_blank"
             rel="noopener noreferrer"
-            title="Open on Instagram"
+            title={`Open on ${platformLabel(platformOfUrl(reel.url))}`}
             className="flex-none cursor-pointer max-md:row-span-4 max-md:flex max-md:self-stretch"
           >
             <Thumb url={reel.thumbnailUrl} durationSeconds={reel.durationSeconds} />
@@ -350,12 +352,12 @@ export function ReelDetailClient({ reel: initial, avg, boards: initialBoards, ty
                 <div className="flex min-w-0 flex-col gap-px">
                   {reel.ownerUsername ? (
                     <a
-                      href={`https://www.instagram.com/${reel.ownerUsername}/`}
+                      href={creatorProfileUrl(reel.ownerUsername)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="truncate text-[15px] font-bold hover:text-[#FF1F8F] hover:underline"
                     >
-                      @{reel.ownerUsername}
+                      {atName(reel.ownerUsername)}
                     </a>
                   ) : (
                     <span className="text-[15px] font-bold text-[#9a9a98]">—</span>
@@ -387,19 +389,15 @@ export function ReelDetailClient({ reel: initial, avg, boards: initialBoards, ty
                 Posted {fmtDate(reel.postedAt)}
               </div>
               <div className="flex items-center gap-2 text-[12.5px] font-medium text-[#4a4a48] max-md:text-[14.5px] md:gap-2.5 md:text-[13.5px]">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#FF1F8F" strokeWidth="2" className="max-md:size-4">
-                  <rect x="3" y="3" width="18" height="18" rx="5" />
-                  <circle cx="12" cy="12" r="4" />
-                  <circle cx="17.5" cy="6.5" r="1.2" fill="#FF1F8F" stroke="none" />
-                </svg>
+                <PlatformLogo platform={platformOfUrl(reel.url)} size={19} />
                 <a
                   href={reel.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  title="View on Instagram"
+                  title={`View on ${platformLabel(platformOfUrl(reel.url))}`}
                   className="font-semibold text-[#0D0D0D] hover:text-[#FF1F8F] hover:underline"
                 >
-                  {reel.postType === "reel" ? "Reel" : "Carousel"}
+                  {platformOfUrl(reel.url) === "shorts" ? "Short" : platformOfUrl(reel.url) === "youtube" ? "Video" : reel.postType === "reel" ? "Reel" : "Carousel"}
                 </a>
               </div>
               <div className="flex flex-wrap items-start gap-x-2 gap-y-1 text-[12.5px] font-medium text-[#4a4a48] max-md:col-span-2 max-md:mt-1 max-md:min-h-12 max-md:gap-x-2.5 max-md:gap-y-2 max-md:border-t max-md:border-[#F0F0F1] max-md:pt-3 max-md:text-[16px] md:gap-x-2.5 md:text-[13.5px]">
