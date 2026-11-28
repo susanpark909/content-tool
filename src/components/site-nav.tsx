@@ -24,7 +24,6 @@ const GROUPS: { heading: string; links: NavLink[] }[] = [
     heading: "Analyze",
     links: [
       { href: "/reels", label: "Library", icon: "video_library" },
-      { href: "/hooks", label: "Hooks", icon: "bolt" },
     ],
   },
   {
@@ -37,7 +36,6 @@ const GROUPS: { heading: string; links: NavLink[] }[] = [
   {
     heading: "Plan",
     links: [
-      { href: "/boards", label: "Boards", icon: "dashboard" },
       { href: "/videos", label: "Videos", icon: "videocam" },
       CALENDAR_LINK,
     ],
@@ -48,6 +46,8 @@ const COLLAPSE_KEY = "rc-nav";
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
+  // Creators, Hooks and Notes are tabs inside the Library, so Library stays highlighted on them
+  if (href === "/reels" && ["/creators", "/hooks", "/notes"].some((p) => pathname === p || pathname.startsWith(p + "/"))) return true;
   return pathname === href || pathname.startsWith(href + "/");
 }
 
