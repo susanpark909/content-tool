@@ -44,7 +44,7 @@ export async function extractHookBodyCta(reelId: string): Promise<void> {
     const response = await client.messages.parse({
       // the smallest, cheapest model: picking a hook and CTA out of a transcript doesn't need more
       model: "claude-haiku-5-5",
-      max_tokens: 600,
+      max_tokens: 1200,
       output_config: { format: zodOutputFormat(ExtractionSchema) },
       messages: [
         {
@@ -89,7 +89,8 @@ CTA (call-to-action)
         cta_text: response.parsed_output.ctaText,
       })
       .eq("id", reelId);
-  } catch {
+  } catch (e) {
+    console.error("[hook] extraction failed for", reelId, e instanceof Error ? e.message : e);
     // Fail soft — a failed extraction shouldn't block the transcript itself
     // from being usable. Leaves hook/body/cta empty for this reel.
   }

@@ -23,6 +23,19 @@ type Details = {
   duration: number | null;
 };
 
+// captions come back with HTML codes for some characters (it&#39;s): turn them back into the real characters
+function decode(t: string): string {
+  return t
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&");
+}
+
 const num = (v: unknown) => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
 // "PT1H2M10S" -> 3730
@@ -99,9 +112,54 @@ async function dataApi(id: string): Promise<Partial<Details>> {
   };
 }
 
-type TranscriptResult = { transcript: string | null; views: number | null; duration: number | null; description: string | null; title: string | null; author: string | null; channelId: string | null };
+type TranscriptResult = { transcript: string | null; views: number | null; duration: number | null; description: string | null; title: string | null; author: string | null; channelId: string | null; likes?: number | null; postedAt?: string | null; noSpeech?: boolean };
 
+// Captions first ($0.0007). Many Shorts have captions turned off: then a second scraper listens to the audio
+// (about $0.011 a minute, so a Short is about a cent). Videos over 20 minutes with no captions are skipped, to keep it cheap.
 async function transcriptOf(id: string): Promise<TranscriptResult> {
+  const first = await captionsOf(id);
+  if (first.transcript) return first;
+  const second = await listenTo(id);
+  return { ...first, ...Object.fromEntries(Object.entries(second).filter(([, v]) => v != null)) } as TranscriptResult;
+}
+
+const AI_ACTOR = "codepoetry~youtube-transcript-ai-scraper";
+async function listenTo(id: string): Promise<Partial<TranscriptResult>> {
+  const token = process.env.APIFY_API_TOKEN;
+  if (!token) return {};
+  try {
+    const res = await fetch(`https://api.apify.com/v2/acts/${AI_ACTOR}/run-sync-get-dataset-items?token=${token}&timeout=170`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ startUrls: [{ url: `https://www.youtube.com/watch?v=${id}` }], outputFormats: ["text"], enableAiFallback: true, skipAiFallbackIfLongerThan: 20, maxAiMinutes: 20, useAnyAvailableCaptionLanguage: true }),
+      signal: AbortSignal.timeout(175_000),
+    });
+    if (!res.ok) return {};
+    const item = ((await res.json()) as Record<string, unknown>[])[0];
+    if (!item) return {};
+    const md = (item.metadata ?? {}) as Record<string, unknown>;
+    const raw = decode(String(item.transcript_text ?? "")).replace(/\s+/g, " ").trim();
+    // only music or sound effects, no words ("*music*", "[Music]")
+    const words = raw.replace(/[*[(][^*\])]*[*\])]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    const up = String(md.upload_date ?? "");
+    return {
+      transcript: words.split(" ").length >= 3 ? raw : null,
+      noSpeech: !!raw && words.split(" ").length < 3,
+      views: num(md.view_count),
+      likes: num(md.like_count),
+      duration: num(md.duration),
+      description: (md.description as string) ?? null,
+      title: (md.title as string) ?? null,
+      author: (md.channel as string) ?? null,
+      channelId: (md.channel_id as string) ?? null,
+      postedAt: /^\d{8}$/.test(up) ? `${up.slice(0, 4)}-${up.slice(4, 6)}-${up.slice(6)}T12:00:00Z` : null,
+    };
+  } catch {
+    return {};
+  }
+}
+
+async function captionsOf(id: string): Promise<TranscriptResult> {
   const empty: TranscriptResult = { transcript: null, views: null, duration: null, description: null, title: null, author: null, channelId: null };
   const token = process.env.APIFY_API_TOKEN;
   if (!token) return empty;
@@ -124,7 +182,7 @@ async function transcriptOf(id: string): Promise<TranscriptResult> {
           : "";
     const vd = (item.videoDetails ?? {}) as Record<string, unknown>;
     return {
-      transcript: text.replace(/\s+/g, " ").trim() || null,
+      transcript: decode(text).replace(/\s+/g, " ").trim() || null,
       views: num(vd.viewCount),
       duration: num(vd.lengthSeconds),
       description: (vd.shortDescription as string) ?? null,
@@ -137,7 +195,8 @@ async function transcriptOf(id: string): Promise<TranscriptResult> {
   }
 }
 
-export const NO_CAPTIONS = "This YouTube video has no captions to read, so there's no transcript.";
+export const NO_CAPTIONS = "Couldn't get a transcript: this YouTube video has no captions and wasn't transcribed (videos over 20 minutes without captions are skipped).";
+export const NO_SPEECH = "No spoken words in this video, only music or sound.";
 
 // The post text shown in the Library: the title, then the description.
 function captionFrom(title: string | null, description: string | null): string | null {
@@ -181,7 +240,7 @@ async function analyzeOne(supabase: Awaited<ReturnType<typeof createClient>>, id
     const update: Record<string, unknown> = { created_at: now, ...(note ? { save_note: note } : {}) };
     if (api.views != null) Object.assign(update, { views: api.views, likes: api.likes ?? 0, comments_count: api.comments ?? 0 });
     if (tr?.transcript) Object.assign(update, { transcript: tr.transcript, transcription_status: "ready", transcription_error: null });
-    else if (needsTranscript) Object.assign(update, { transcription_status: "error", transcription_error: NO_CAPTIONS });
+    else if (needsTranscript) Object.assign(update, { transcription_status: "error", transcription_error: tr?.noSpeech ? NO_SPEECH : NO_CAPTIONS });
     await supabase.from("ct_reels").update(update).eq("id", existing.id);
     if (tr?.transcript || (existing.transcript && !existing.hook_text)) await extractHookBodyCta(existing.id as string);
     return { url: existing.url as string, status: "already" };
@@ -214,15 +273,15 @@ async function analyzeOne(supabase: Awaited<ReturnType<typeof createClient>>, id
       thumbnail_url: api.thumbnail ?? oe.thumbnail ?? `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
       owner_username: owner,
       owner_avatar_url: api.avatar ?? null,
-      posted_at: api.postedAt ?? null,
+      posted_at: api.postedAt ?? tr.postedAt ?? null,
       views: api.views ?? tr.views ?? 0,
-      likes: api.likes ?? 0,
+      likes: api.likes ?? tr.likes ?? 0,
       comments_count: api.comments ?? 0,
       duration_seconds: api.duration ?? tr.duration ?? null,
       scan_only: false,
       transcript: tr.transcript,
       transcription_status: tr.transcript ? "ready" : "error",
-      transcription_error: tr.transcript ? null : NO_CAPTIONS,
+      transcription_error: tr.transcript ? null : tr.noSpeech ? NO_SPEECH : NO_CAPTIONS,
       created_at: now,
       ...(note ? { save_note: note } : {}),
     })
