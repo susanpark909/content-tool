@@ -1,5 +1,32 @@
 import { useId } from "react";
-import { platformLabel, type Platform } from "@/lib/platform";
+import { MaterialIcon } from "@/components/ui/material-icon";
+import { platformLabel, platformOfUrl, type Platform } from "@/lib/platform";
+
+// Hover text for the small link icon on post rows: what the post is and where the link opens.
+export function postLinkTitle(url: string, postType: string): string {
+  const p = platformOfUrl(url);
+  if (p === "shorts") return "Short. View on YouTube";
+  if (p === "youtube") return "Video. View on YouTube";
+  return postType === "reel" ? "Reel. View on Instagram" : "Carousel. View on Instagram";
+}
+
+// The small icon on every post row (Library, creator pages) that opens the post where it lives.
+// YouTube posts show the YouTube or Shorts logo; Instagram keeps its reel / carousel icons.
+// `phone` is the smaller icon used in the stacked phone rows.
+export function PostLinkIcon({ url, postType, phone = false }: { url: string; postType: string; phone?: boolean }) {
+  const p = platformOfUrl(url);
+  if (p !== "instagram") return <PlatformLogo platform={p} size={phone ? 14 : 18} />;
+  if (phone) return <MaterialIcon name={postType === "reel" ? "smart_display" : "collections"} size={14} className={postType === "reel" ? "text-[#FF1F8F]" : "text-[#2F6BFF]"} />;
+  return postType === "reel" ? (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FF1F8F" strokeWidth="2">
+      <rect x="3" y="3" width="18" height="18" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17.5" cy="6.5" r="1.2" fill="#FF1F8F" stroke="none" />
+    </svg>
+  ) : (
+    <MaterialIcon name="collections" size={19} className="text-[#2F6BFF]" />
+  );
+}
 
 // The one small logo for where a post came from (Instagram, YouTube or YouTube Shorts), used on every page
 // so it looks the same everywhere.

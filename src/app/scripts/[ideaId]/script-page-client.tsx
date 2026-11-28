@@ -36,7 +36,7 @@ import { fmtRate } from "@/lib/rates";
 import { IDEA_GOALS, type IdeaGoal } from "@/lib/idea-goals";
 import { GoalInfo } from "@/components/goal-info";
 import { friendlyError } from "@/lib/friendly-error";
-import { atName } from "@/lib/platform";
+import { atName, platformOfUrl } from "@/lib/platform";
 
 export type ScriptReel = {
   id: string;
@@ -997,7 +997,7 @@ export function ScriptPageClient({ idea, reel, vault, types: initialTypes }: { i
                   href={reel.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  title="Open on Instagram"
+                  title={platformOfUrl(reel.url) === "instagram" ? "Open on Instagram" : "Open on YouTube"}
                   className="relative block aspect-[3/4] w-full flex-none bg-[#2b2b29] max-md:w-[132px]"
                 >
                   {reel.thumbnailUrl && (

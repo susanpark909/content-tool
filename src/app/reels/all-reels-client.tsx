@@ -40,7 +40,7 @@ import { LibraryTabs, type LibraryMode } from "@/components/library-tabs";
 import { CreatorList, type CreatorCard } from "@/app/creators/creator-list";
 import { buildCreatorCards } from "@/lib/creator-cards";
 import { fmtLen, fmtN, fmtShortDate } from "@/lib/format";
-import { PlatformLogo } from "@/components/platform-logo";
+import { PlatformLogo, PostLinkIcon, postLinkTitle } from "@/components/platform-logo";
 import { PLATFORMS, atName, creatorProfileUrl, platformLabel, platformOfOwner, platformOfUrl } from "@/lib/platform";
 
 export type AllReelsRow = {
@@ -1376,8 +1376,8 @@ export function AllReelsClient({
                 <Link href={`/analyze-reel/reel/${r.id}`} prefetch={false}>
                   <ReelThumb url={r.thumbnailUrl} className="max-md:h-[68px] max-md:w-[52px] max-md:rounded-md" />
                 </Link>
-                <a href={r.url} target="_blank" rel="noopener noreferrer" title={r.postType === "reel" ? "Reel. View on Instagram" : "Carousel. View on Instagram"} className="flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap text-[#4a4a48]">
-                  <MaterialIcon name={r.postType === "reel" ? "smart_display" : "collections"} size={14} className={r.postType === "reel" ? "text-[#FF1F8F]" : "text-[#2F6BFF]"} />
+                <a href={r.url} target="_blank" rel="noopener noreferrer" title={postLinkTitle(r.url, r.postType)} className="flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap text-[#4a4a48]">
+                  <PostLinkIcon url={r.url} postType={r.postType} phone />
                   {fmtShortDate(r.postedAt)}
                 </a>
               </div>
@@ -1589,18 +1589,10 @@ export function AllReelsClient({
                   href={r.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  title={r.postType === "reel" ? "Reel. View on Instagram" : "Carousel. View on Instagram"}
+                  title={postLinkTitle(r.url, r.postType)}
                   className="flex items-center justify-center"
                 >
-                  {r.postType === "reel" ? (
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FF1F8F" strokeWidth="2">
-                      <rect x="3" y="3" width="18" height="18" rx="5" />
-                      <circle cx="12" cy="12" r="4" />
-                      <circle cx="17.5" cy="6.5" r="1.2" fill="#FF1F8F" stroke="none" />
-                    </svg>
-                  ) : (
-                    <MaterialIcon name="collections" size={19} className="text-[#2F6BFF]" />
-                  )}
+                  <PostLinkIcon url={r.url} postType={r.postType} />
                 </a>
                 <ReelThumb url={r.thumbnailUrl} />
                 <div className="flex min-w-0 flex-col gap-0.5">
@@ -1740,7 +1732,7 @@ export function AllReelsClient({
         </div>
       </div>
       <span className="px-3 pb-4 text-xs font-medium text-[#4a4a48] md:px-6 md:pb-5">
-        &quot;—&quot; means that number isn&apos;t available. Creator names open their Instagram profile.
+        &quot;—&quot; means that number isn&apos;t available. Creator names open their Instagram or YouTube profile.
       </span>
       </>
       )}

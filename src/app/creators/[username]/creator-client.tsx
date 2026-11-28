@@ -24,7 +24,7 @@ import { useRememberedState } from "@/lib/use-remembered-state";
 import { AddToBoardIcon, GoalIcon } from "@/components/bar-icons";
 import { NoteMark } from "@/components/note-mark";
 import { PostGridCard } from "@/components/post-grid-card";
-import { PlatformLogo } from "@/components/platform-logo";
+import { PlatformLogo, PostLinkIcon, postLinkTitle } from "@/components/platform-logo";
 import { atName, handleOf, creatorProfileUrl, isYouTubeOwner, platformLabel, platformOfOwner, platformOfUrl } from "@/lib/platform";
 import { OUTLIER_STAGES, OUTLIER_STAGE_OPTIONS, RATE_STAGES, RATE_STAGE_OPTIONS, VIEW_STAGES, VIEW_STAGE_OPTIONS, parseCount, parsePercent, parseTimes, stageBounds, type StageKey } from "@/lib/filter-stages";
 import { TS_META, tsMetaFor } from "@/lib/transcript-status";
@@ -762,16 +762,8 @@ export function CreatorClient({ username, avatar, reels: allReels, types: initia
                       {picked.has(r.id) && <MaterialIcon name="check" size={12} className="text-white" />}
                     </span>
                   </button>
-                  <a href={r.url} target="_blank" rel="noopener noreferrer" title={r.postType === "reel" ? "Reel. View on Instagram" : "Carousel. View on Instagram"} className="flex items-center justify-center">
-                    {r.postType === "reel" ? (
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FF1F8F" strokeWidth="2">
-                        <rect x="3" y="3" width="18" height="18" rx="5" />
-                        <circle cx="12" cy="12" r="4" />
-                        <circle cx="17.5" cy="6.5" r="1.2" fill="#FF1F8F" stroke="none" />
-                      </svg>
-                    ) : (
-                      <MaterialIcon name="collections" size={19} className="text-[#2F6BFF]" />
-                    )}
+                  <a href={r.url} target="_blank" rel="noopener noreferrer" title={postLinkTitle(r.url, r.postType)} className="flex items-center justify-center">
+                    <PostLinkIcon url={r.url} postType={r.postType} />
                   </a>
                   <ReelThumb url={r.thumbnailUrl} />
                   <div className="flex min-w-0 flex-col gap-0.5">
@@ -838,8 +830,8 @@ export function CreatorClient({ username, avatar, reels: allReels, types: initia
                     <Link href={`/analyze-reel/reel/${r.id}`} prefetch={false}>
                       <ReelThumb url={r.thumbnailUrl} className="max-md:h-[68px] max-md:w-[52px] max-md:rounded-md" />
                     </Link>
-                    <a href={r.url} target="_blank" rel="noopener noreferrer" title={r.postType === "reel" ? "Reel. View on Instagram" : "Carousel. View on Instagram"} className="flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap text-[#4a4a48]">
-                      <MaterialIcon name={r.postType === "reel" ? "smart_display" : "collections"} size={14} className={r.postType === "reel" ? "text-[#FF1F8F]" : "text-[#2F6BFF]"} />
+                    <a href={r.url} target="_blank" rel="noopener noreferrer" title={postLinkTitle(r.url, r.postType)} className="flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap text-[#4a4a48]">
+                      <PostLinkIcon url={r.url} postType={r.postType} phone />
                       {fmtDate(r.postedAt)}
                     </a>
                   </div>
