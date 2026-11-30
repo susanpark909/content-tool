@@ -115,7 +115,8 @@ async function dataApi(id: string): Promise<Partial<Details>> {
 type TranscriptResult = { transcript: string | null; views: number | null; duration: number | null; description: string | null; title: string | null; author: string | null; channelId: string | null; likes?: number | null; postedAt?: string | null; noSpeech?: boolean };
 
 // Captions first ($0.0007). Many Shorts have captions turned off: then a second scraper listens to the audio
-// (about $0.011 a minute, so a Short is about a cent). Videos over 20 minutes with no captions are skipped, to keep it cheap.
+// (about $0.011 a minute, so a Short is about a cent). Videos over 3 minutes with no captions are skipped: longer audio can't be
+// transcribed inside our time window, and the scraper's newer versions give up straight away if asked for more.
 async function transcriptOf(id: string): Promise<TranscriptResult> {
   const first = await captionsOf(id);
   if (first.transcript) return first;
@@ -124,14 +125,16 @@ async function transcriptOf(id: string): Promise<TranscriptResult> {
 }
 
 const AI_ACTOR = "codepoetry~youtube-transcript-ai-scraper";
+// Pinned to the version that worked (2.8.64, released 2026-11-30, stopped every run after a few seconds with nothing returned).
+const AI_ACTOR_BUILD = "2.8.56";
 async function listenTo(id: string): Promise<Partial<TranscriptResult>> {
   const token = process.env.APIFY_API_TOKEN;
   if (!token) return {};
   try {
-    const res = await fetch(`https://api.apify.com/v2/acts/${AI_ACTOR}/run-sync-get-dataset-items?token=${token}&timeout=170`, {
+    const res = await fetch(`https://api.apify.com/v2/acts/${AI_ACTOR}/run-sync-get-dataset-items?token=${token}&timeout=170&build=${AI_ACTOR_BUILD}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ startUrls: [{ url: `https://www.youtube.com/watch?v=${id}` }], outputFormats: ["text"], enableAiFallback: true, skipAiFallbackIfLongerThan: 20, maxAiMinutes: 20, useAnyAvailableCaptionLanguage: true }),
+      body: JSON.stringify({ startUrls: [{ url: `https://www.youtube.com/watch?v=${id}` }], outputFormats: ["text"], enableAiFallback: true, skipAiFallbackIfLongerThan: 3, maxAiMinutes: 3, useAnyAvailableCaptionLanguage: true }),
       signal: AbortSignal.timeout(175_000),
     });
     if (!res.ok) return {};
@@ -195,7 +198,7 @@ async function captionsOf(id: string): Promise<TranscriptResult> {
   }
 }
 
-export const NO_CAPTIONS = "Couldn't get a transcript: this YouTube video has no captions and wasn't transcribed (videos over 20 minutes without captions are skipped).";
+export const NO_CAPTIONS = "Couldn't get a transcript: this YouTube video has no captions and wasn't transcribed (videos over 3 minutes without captions are skipped).";
 export const NO_SPEECH = "No spoken words in this video, only music or sound.";
 
 // The post text shown in the Library: the title, then the description.
@@ -239,6 +242,12 @@ async function analyzeOne(supabase: Awaited<ReturnType<typeof createClient>>, id
     const [api, tr] = await Promise.all([dataApi(id), needsTranscript ? transcriptOf(id) : Promise.resolve(null)]);
     const update: Record<string, unknown> = { created_at: now, ...(note ? { save_note: note } : {}) };
     if (api.views != null) Object.assign(update, { views: api.views, likes: api.likes ?? 0, comments_count: api.comments ?? 0 });
+    // no YouTube key: the numbers the scraper read are better than none
+    else if (tr?.views != null) Object.assign(update, { views: tr.views, ...(tr.likes != null ? { likes: tr.likes } : {}) });
+    const dur = api.duration ?? tr?.duration ?? null;
+    if (dur != null) update.duration_seconds = dur;
+    const posted = api.postedAt ?? tr?.postedAt ?? null;
+    if (posted) update.posted_at = posted;
     if (tr?.transcript) Object.assign(update, { transcript: tr.transcript, transcription_status: "ready", transcription_error: null });
     else if (needsTranscript) Object.assign(update, { transcription_status: "error", transcription_error: tr?.noSpeech ? NO_SPEECH : NO_CAPTIONS });
     await supabase.from("ct_reels").update(update).eq("id", existing.id);
