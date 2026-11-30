@@ -17,7 +17,7 @@ import { analyzeYouTubeLinks } from "@/lib/youtube";
 //
 // Every share is written to ct_share_log exactly as it arrived (the raw body), so a note can never be lost
 // just because the phone sent it under a different name: it can be read back and saved from there.
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 // the phone sends JSON, but a Shortcut set to "Form" sends name=value pairs: read either
 function parseBody(text: string): Record<string, unknown> | null {

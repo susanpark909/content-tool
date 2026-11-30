@@ -125,17 +125,19 @@ async function transcriptOf(id: string): Promise<TranscriptResult> {
 }
 
 const AI_ACTOR = "codepoetry~youtube-transcript-ai-scraper";
-// Pinned to the version that worked (2.8.64, released 2026-11-30, stopped every run after a few seconds with nothing returned).
+// Pinned to the version that worked on 2026-11-28 (2.8.64 came out 2026-11-30).
 const AI_ACTOR_BUILD = "2.8.56";
 async function listenTo(id: string): Promise<Partial<TranscriptResult>> {
   const token = process.env.APIFY_API_TOKEN;
   if (!token) return {};
   try {
-    const res = await fetch(`https://api.apify.com/v2/acts/${AI_ACTOR}/run-sync-get-dataset-items?token=${token}&timeout=170&build=${AI_ACTOR_BUILD}`, {
+    // The scraper refuses to start when its time limit is short (with 170 seconds it quit at once, nothing returned),
+    // so it gets 10 minutes; a Short normally finishes in about 25 seconds and our own wait below is what bounds it.
+    const res = await fetch(`https://api.apify.com/v2/acts/${AI_ACTOR}/run-sync-get-dataset-items?token=${token}&timeout=600&build=${AI_ACTOR_BUILD}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ startUrls: [{ url: `https://www.youtube.com/watch?v=${id}` }], outputFormats: ["text"], enableAiFallback: true, skipAiFallbackIfLongerThan: 3, maxAiMinutes: 3, useAnyAvailableCaptionLanguage: true }),
-      signal: AbortSignal.timeout(175_000),
+      signal: AbortSignal.timeout(180_000),
     });
     if (!res.ok) return {};
     const item = ((await res.json()) as Record<string, unknown>[])[0];
@@ -167,11 +169,11 @@ async function captionsOf(id: string): Promise<TranscriptResult> {
   const token = process.env.APIFY_API_TOKEN;
   if (!token) return empty;
   try {
-    const res = await fetch(`https://api.apify.com/v2/acts/${TRANSCRIPT_ACTOR}/run-sync-get-dataset-items?token=${token}&timeout=110`, {
+    const res = await fetch(`https://api.apify.com/v2/acts/${TRANSCRIPT_ACTOR}/run-sync-get-dataset-items?token=${token}&timeout=60`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ urls: [{ url: `https://www.youtube.com/watch?v=${id}` }], outputFormat: "text" }),
-      signal: AbortSignal.timeout(115_000),
+      signal: AbortSignal.timeout(65_000),
     });
     if (!res.ok) return empty;
     const item = ((await res.json()) as Record<string, unknown>[])[0];
