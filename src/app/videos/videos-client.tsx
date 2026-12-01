@@ -7,7 +7,7 @@ import { MaterialIcon } from "@/components/ui/material-icon";
 import { fmtShortDate } from "@/lib/format";
 
 type Quality = { width: number | null; height: number | null; fps: number | null; duration: number | null };
-export type VideoRow = Quality & { id: string; name: string; path: string; size: number; createdAt: string };
+export type VideoRow = Quality & { id: string; name: string; path: string; size: number; createdAt: string; coverPath: string | null; coverName: string | null; coverUrl: string | null };
 
 function fmtSize(bytes: number) {
   if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
@@ -94,6 +94,60 @@ export function VideosClient({ initial }: { initial: VideoRow[] }) {
   const [note, setNote] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const coverInputRef = useRef<HTMLInputElement>(null);
+  const coverTarget = useRef<VideoRow | null>(null);
+
+  // Cover photos are small, so they go up in one piece, untouched, into the same private bucket as the video.
+  async function onPickCover(files: FileList | null) {
+    const file = files?.[0];
+    const v = coverTarget.current;
+    if (coverInputRef.current) coverInputRef.current.value = "";
+    if (!file || !v) return;
+    setError("");
+    setNote("");
+    setBusyId(v.id);
+    const supabase = createClient();
+    const ext = file.name.includes(".") ? file.name.split(".").pop()!.toLowerCase() : "jpg";
+    const path = `${crypto.randomUUID()}-cover.${ext}`;
+    const { error: e1 } = await supabase.storage.from("videos").upload(path, file, { contentType: file.type || "image/jpeg", cacheControl: "3600", upsert: false });
+    if (e1) {
+      setBusyId(null);
+      return setError(/exceeded|too large|413/i.test(e1.message) ? "That photo is bigger than the upload limit set in Supabase." : e1.message);
+    }
+    const { error: e2 } = await supabase.from("ct_videos").update({ cover_path: path, cover_name: file.name }).eq("id", v.id);
+    if (e2) {
+      await supabase.storage.from("videos").remove([path]);
+      setBusyId(null);
+      return setError(e2.message);
+    }
+    if (v.coverPath) await supabase.storage.from("videos").remove([v.coverPath]);
+    const { data: link } = await supabase.storage.from("videos").createSignedUrl(path, 3600);
+    setVideos((list) => list.map((x) => (x.id === v.id ? { ...x, coverPath: path, coverName: file.name, coverUrl: link?.signedUrl ?? null } : x)));
+    setBusyId(null);
+    setNote(`Cover photo saved at full quality: ${file.name} (${fmtSize(file.size)}).`);
+  }
+
+  async function downloadCover(v: VideoRow) {
+    if (!v.coverPath) return;
+    setBusyId(v.id);
+    setError("");
+    const { data, error: e } = await createClient().storage.from("videos").createSignedUrl(v.coverPath, 3600, { download: v.coverName ?? "cover" });
+    setBusyId(null);
+    if (e || !data) return setError(e?.message ?? "Couldn't make a download link.");
+    window.location.href = data.signedUrl;
+  }
+
+  async function removeCover(v: VideoRow) {
+    if (!v.coverPath || !window.confirm(`Delete the cover photo for "${v.name}" for good? This can't be undone.`)) return;
+    setBusyId(v.id);
+    setError("");
+    const supabase = createClient();
+    const { error: e1 } = await supabase.storage.from("videos").remove([v.coverPath]);
+    const { error: e2 } = e1 ? { error: null } : await supabase.from("ct_videos").update({ cover_path: null, cover_name: null }).eq("id", v.id);
+    setBusyId(null);
+    if (e1 || e2) return setError((e1 ?? e2)!.message);
+    setVideos((list) => list.map((x) => (x.id === v.id ? { ...x, coverPath: null, coverName: null, coverUrl: null } : x)));
+  }
 
   async function uploadOne(file: File, left: number) {
     const supabase = createClient();
@@ -128,7 +182,7 @@ export function VideosClient({ initial }: { initial: VideoRow[] }) {
       .select("id, name, path, size_bytes, created_at")
       .single();
     if (e || !data) throw new Error(e?.message ?? "Uploaded, but couldn't save it to the list.");
-    setVideos((v) => [{ id: data.id, name: data.name, path: data.path, size: Number(data.size_bytes), createdAt: data.created_at, ...quality }, ...v]);
+    setVideos((v) => [{ id: data.id, name: data.name, path: data.path, size: Number(data.size_bytes), createdAt: data.created_at, ...quality, coverPath: null, coverName: null, coverUrl: null }, ...v]);
     // check that what is stored is exactly the size of the file that was picked
     const stored = await storedSizeOf(path);
     setNote(
@@ -172,7 +226,7 @@ export function VideosClient({ initial }: { initial: VideoRow[] }) {
     setBusyId(v.id);
     setError("");
     const supabase = createClient();
-    const { error: e1 } = await supabase.storage.from("videos").remove([v.path]);
+    const { error: e1 } = await supabase.storage.from("videos").remove(v.coverPath ? [v.path, v.coverPath] : [v.path]);
     const { error: e2 } = e1 ? { error: null } : await supabase.from("ct_videos").delete().eq("id", v.id);
     setBusyId(null);
     if (e1 || e2) return setError((e1 ?? e2)!.message);
@@ -182,6 +236,7 @@ export function VideosClient({ initial }: { initial: VideoRow[] }) {
   return (
     <div className="flex flex-col gap-3">
       <input ref={inputRef} type="file" accept="video/*,.mov,.mp4,.m4v" multiple className="hidden" onChange={(e) => onPick(e.target.files)} />
+      <input ref={coverInputRef} type="file" accept="image/*,.heic,.heif" className="hidden" onChange={(e) => onPickCover(e.target.files)} />
       <button
         type="button"
         disabled={!!progress}
@@ -210,15 +265,44 @@ export function VideosClient({ initial }: { initial: VideoRow[] }) {
       {videos.map((v) => (
         <div key={v.id} className="flex flex-col gap-2 rounded-lg border border-[#E4E4E2] bg-white p-3 md:flex-row md:items-center md:justify-between">
           <div className="flex min-w-0 items-start gap-2.5">
-            <MaterialIcon name="movie" size={22} className="mt-0.5 flex-none text-[#6b6b69]" />
+            {v.coverUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={v.coverUrl} alt={`Cover photo for ${v.name}`} className="h-[84px] w-[60px] flex-none rounded-md border border-[#E4E4E2] object-cover" />
+            ) : (
+              <MaterialIcon name="movie" size={22} className="mt-0.5 flex-none text-[#6b6b69]" />
+            )}
             <div className="min-w-0">
               <p className="text-[14.5px] font-extrabold break-words">{v.name}</p>
               <p className="text-[12.5px] font-medium text-[#6b6b69] break-words">
                 {qualityText(v, v.size)} · Uploaded {fmtShortDate(v.createdAt)}
               </p>
+              {v.coverName && <p className="text-[12.5px] font-medium text-[#6b6b69] break-words">Cover photo: {v.coverName}</p>}
             </div>
           </div>
-          <div className="flex flex-none gap-2">
+          <div className="flex flex-none flex-wrap gap-2 md:max-w-[460px] md:justify-end">
+            <button
+              type="button"
+              disabled={busyId === v.id}
+              onClick={() => {
+                coverTarget.current = v;
+                coverInputRef.current?.click();
+              }}
+              className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-md border border-[#FF1F8F] px-4 text-[13.5px] font-extrabold text-[#FF1F8F] hover:bg-[#FF1F8F]/10 disabled:opacity-60 md:flex-none"
+            >
+              <MaterialIcon name="add_photo_alternate" size={18} />
+              {v.coverPath ? "Change Cover Photo" : "Add Cover Photo"}
+            </button>
+            {v.coverPath && (
+              <>
+                <button type="button" disabled={busyId === v.id} onClick={() => downloadCover(v)} className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-md border border-[#0D0D0D] px-4 text-[13.5px] font-extrabold hover:bg-[#F0F0F1] disabled:opacity-60 md:flex-none">
+                  <MaterialIcon name="download" size={18} />
+                  Download Cover
+                </button>
+                <button type="button" disabled={busyId === v.id} onClick={() => removeCover(v)} aria-label="Delete cover photo" title="Delete cover photo" className="flex size-10 flex-none items-center justify-center rounded-md border border-[#E4E4E2] text-[#6b6b69] hover:border-[#B3261E] hover:text-[#B3261E] disabled:opacity-60">
+                  <MaterialIcon name="hide_image" size={19} />
+                </button>
+              </>
+            )}
             <button type="button" disabled={busyId === v.id} onClick={() => download(v)} className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-md border border-[#0D0D0D] px-4 text-[13.5px] font-extrabold hover:bg-[#F0F0F1] disabled:opacity-60 md:flex-none">
               <MaterialIcon name="download" size={18} />
               Download Original
